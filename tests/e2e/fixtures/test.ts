@@ -43,6 +43,27 @@ export const test = base.extend<{
             recent_ratings: [],
           },
         });
+      } else if (path === '/api/v1/dashboard/admin/') {
+        await route.fulfill({
+          json: {
+            metrics: {
+              total_users: 0,
+              active_learners: 0,
+              instructors: 0,
+              total_courses: 0,
+              published_courses: 0,
+              total_enrollments: 0,
+              enrollments_30d: 0,
+              gross_revenue: '0.00',
+              orders_30d: 0,
+            },
+            currency: 'INR',
+            enrollment_trend: [],
+            revenue_trend: [],
+            course_status_counts: [],
+            recent_orders: [],
+          },
+        });
       } else if (path === '/api/v1/wallet/overview/') {
         await route.fulfill({
           json: {

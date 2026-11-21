@@ -58,7 +58,7 @@ export default function AdminLayout() {
     }
   };
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition ${isActive ? 'bg-[#635bce]/20 text-white' : 'text-[#bbc0d1] hover:bg-white/5 hover:text-white'}`;
+    `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${isActive ? 'bg-white/[0.11] text-white shadow-sm shadow-black/10 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[#aa9cff]' : 'text-[#b8b8cb] hover:bg-white/[0.07] hover:text-white'}`;
   const navigation = (admin ? adminNavigation : instructorNavigation).filter(
     (item) => !item.path || canAccessPath(role, item.path),
   );
@@ -80,7 +80,7 @@ export default function AdminLayout() {
     }
   };
   return (
-    <div className="min-h-screen bg-[#f6f7fb] text-[#101828]">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_55%_-20%,#f2efff_0%,transparent_48%),#f7f8fc] text-[#101828]">
       {menuOpen && (
         <button
           type="button"
@@ -95,21 +95,21 @@ export default function AdminLayout() {
         onKeyDown={(event) => {
           if (event.key === 'Escape') setMenuOpen(false);
         }}
-        className={`${menuOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 w-60 flex-col bg-[#242432] lg:flex`}
+        className={`${menuOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 w-64 flex-col bg-[linear-gradient(165deg,#242235_0%,#201f30_55%,#1b2030_100%)] shadow-[12px_0_40px_rgba(24,22,44,0.12)] lg:flex`}
       >
         <NavLink
           to="/"
           onClick={() => setMenuOpen(false)}
-          className="flex h-[70px] shrink-0 items-center gap-2.5 border-b border-white/5 px-5 text-base font-bold text-white"
+          className="flex h-[76px] shrink-0 items-center gap-3 border-b border-white/[0.07] px-5 text-[15px] font-bold tracking-tight text-white"
         >
           <img src="/icons/favicon.svg" alt="" className="h-8 w-8" />
           Learninfy
         </NavLink>
         <nav
           aria-label="Main navigation"
-          className="flex-1 overflow-y-auto px-3 py-5"
+          className="flex-1 overflow-y-auto px-3.5 py-6"
         >
-          <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-[0.14em] text-[#777e96]">
+          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#77768e]">
             Main
           </p>
           <NavLink
@@ -122,7 +122,7 @@ export default function AdminLayout() {
             Home
           </NavLink>
           {admin && navigation.length > 0 && (
-            <p className="mb-2 mt-6 px-3 text-[10px] font-medium uppercase tracking-[0.14em] text-[#777e96]">
+            <p className="mb-2 mt-7 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#77768e]">
               Management
             </p>
           )}
@@ -197,7 +197,7 @@ export default function AdminLayout() {
             ),
           )}
         </nav>
-        <div className="flex shrink-0 items-center gap-3 border-t border-white/5 p-4">
+        <div className="flex shrink-0 items-center gap-3 border-t border-white/[0.07] bg-black/10 p-4">
           <Avatar user={user ?? null} className="h-9 w-9 text-xs" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-white">
@@ -209,8 +209,8 @@ export default function AdminLayout() {
           </div>
         </div>
       </aside>
-      <div className="flex min-h-dvh min-w-0 flex-col lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-[70px] shrink-0 items-center justify-between gap-3 border-b border-[#eef0f5] bg-white px-5 sm:px-7">
+      <div className="flex min-h-dvh min-w-0 flex-col lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-white/70 bg-white/85 px-5 shadow-[0_4px_18px_rgba(32,29,61,0.035)] backdrop-blur-xl sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -222,8 +222,11 @@ export default function AdminLayout() {
             >
               <MenuIcon className="h-5 w-5" />
             </button>
-            <span className="text-sm font-semibold">{pageTitle}</span>
-            <span className="hidden text-xs text-slate-400 sm:block">
+            <span className="text-sm font-bold tracking-tight text-[#29283d]">
+              {pageTitle}
+            </span>
+            <span className="hidden text-xs text-slate-300 sm:block">/</span>
+            <span className="hidden text-xs font-medium text-slate-400 sm:block">
               Learninfy Admin
             </span>
           </div>
@@ -243,7 +246,7 @@ export default function AdminLayout() {
             />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-8 sm:px-8 sm:py-12">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 sm:px-8 sm:py-10 xl:px-10">
           {error && (
             <p
               role="alert"

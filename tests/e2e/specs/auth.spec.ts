@@ -129,3 +129,86 @@ test('sign-in toggles password visibility and submits short passwords unchanged'
   await expect(page.getByRole('alert')).toHaveText('Invalid credentials');
   expect(submitted).toEqual({ email: admin.email, password: 'x' });
 });
+
+test('forgot password validates email and reports delivery success and failure', async ({
+  page,
+}) => {
+  let payload: unknown;
+  let fail = false;
+  await page.route('**/api/v1/auth/send-reset-password-email/', (route) => {
+    payload = route.request().postDataJSON();
+    return fail
+      ? route.fulfill({
+          status: 503,
+          json: { detail: 'Mail service unavailable' },
+        })
+      : route.fulfill({ json: { message: 'Reset link sent.' } });
+  });
+  await page.goto('/auth/forgot-password');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(page.getByText('Enter a valid email address.')).toBeVisible();
+  await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(page.getByRole('status')).toContainText('Reset link sent.');
+  expect(payload).toEqual({ email: 'ada@example.com' });
+  fail = true;
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Mail service unavailable',
+  );
+  await page.getByRole('link', { name: 'Go to sign in' }).click();
+  await expect(page).toHaveURL('/auth/sign-in');
+});
+
+test('password reset and account activation submit the correct payloads', async ({
+  page,
+}) => {
+  const calls: { path: string; body: unknown }[] = [];
+  await page.route('**/api/v1/auth/reset-password/**', (route) => {
+    calls.push({
+      path: new URL(route.request().url()).pathname,
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({ json: { message: 'Password reset successfully.' } });
+  });
+  await page.route('**/api/v1/auth/activate-account/**', (route) => {
+    calls.push({
+      path: new URL(route.request().url()).pathname,
+      body: route.request().postDataJSON(),
+    });
+    return route.fulfill({ json: { message: 'Account activated.' } });
+  });
+  await page.goto('/auth/reset-password/user-1/reset-token');
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await expect(
+    page.getByText('Password must be at least 8 characters.'),
+  ).toBeVisible();
+  await page.getByLabel('New password').fill('new-strong-password');
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Password reset successfully.',
+  );
+  await page.goto('/auth/activate-account/user-2/activation-token');
+  await page.getByRole('button', { name: 'Activate account' }).click();
+  await expect(page.getByRole('status')).toContainText('Account activated.');
+  expect(calls).toEqual([
+    {
+      path: '/api/v1/auth/reset-password/reset-token/user-1/',
+      body: { password: 'new-strong-password' },
+    },
+    {
+      path: '/api/v1/auth/activate-account/user-2/activation-token/',
+      body: {},
+    },
+  ]);
+});
+
+test('invalid password reset links show the server error', async ({ page }) => {
+  await page.route('**/api/v1/auth/reset-password/**', (route) =>
+    route.fulfill({ status: 400, json: { detail: 'This link has expired.' } }),
+  );
+  await page.goto('/auth/reset-password/user-1/expired-token');
+  await page.getByLabel('New password').fill('valid-password');
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await expect(page.getByRole('alert')).toContainText('This link has expired.');
+});

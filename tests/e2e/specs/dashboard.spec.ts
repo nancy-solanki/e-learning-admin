@@ -141,3 +141,143 @@ test('instructor dashboard shows empty states and retries a failed dashboard req
   ).toContainText('—');
   expect(requests).toEqual(['daily', 'daily']);
 });
+
+test('admin dashboard shows platform metrics, trends, course status and recent orders', async ({
+  page,
+}) => {
+  await session(page);
+  const periods: string[] = [];
+  await page.route('**/api/v1/dashboard/admin/**', (route) => {
+    periods.push(
+      new URL(route.request().url()).searchParams.get('period') ?? '',
+    );
+    return route.fulfill({
+      json: {
+        metrics: {
+          total_users: 1250,
+          active_learners: 1190,
+          instructors: 45,
+          total_courses: 320,
+          published_courses: 245,
+          total_enrollments: 8500,
+          enrollments_30d: 326,
+          gross_revenue: '128450.75',
+          orders_30d: 417,
+        },
+        currency: 'INR',
+        enrollment_trend: [{ date: '2026-11-20', count: 12 }],
+        revenue_trend: [{ date: '2026-11-20', amount: '2450.00' }],
+        course_status_counts: [
+          { status: 'published', count: 245 },
+          { status: 'in-review', count: 8 },
+        ],
+        recent_orders: [
+          {
+            id: 'order-1',
+            user_name: 'Grace Hopper',
+            course_title: 'Python Basics',
+            status: 'success',
+            is_free: false,
+            total_paid: '125.00',
+            created_at: '2026-11-20T10:15:00Z',
+          },
+        ],
+      },
+    });
+  });
+  await page.route('**/api/v1/order/user/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/order-1/')) {
+      return route.fulfill({
+        json: {
+          id: 'order-1',
+          is_free: false,
+          admin_commission: '12.50',
+          status: 'success',
+          reject_reason: null,
+          total_paid: '125.00',
+          user: { ...admin, full_name: 'Grace Hopper' },
+          instructor: admin,
+          course: { id: 'course-1', title: 'Python Basics' },
+          coupon: null,
+          enroll: 'enroll-1',
+          created_at: '2026-11-20T10:15:00Z',
+          updated_at: '2026-11-20T10:15:00Z',
+          deleted_at: null,
+        },
+      });
+    }
+    return route.fulfill({
+      json: { count: 1, next: null, previous: null, results: [] },
+    });
+  });
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'Admin dashboard' }),
+  ).toBeVisible();
+  const metrics = page.getByRole('region', { name: 'Platform metrics' });
+  await expect(metrics).toContainText('1,250');
+  await expect(metrics).toContainText('1,190');
+  await expect(metrics).toContainText('₹128,450.75');
+  await expect(
+    page.getByRole('img', { name: 'Platform enrollments' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: 'Platform revenue' }),
+  ).toBeVisible();
+  await expect(page.getByText('Python Basics')).toBeVisible();
+  await expect(page.getByText('in review')).toBeVisible();
+  await page.getByRole('button', { name: 'monthly', exact: true }).click();
+  await expect.poll(() => periods).toEqual(['daily', 'monthly']);
+  await page.getByRole('link', { name: /Python Basics.*Grace Hopper/ }).click();
+  await expect(page).toHaveURL(/\/orders\?order=order-1$/);
+  await expect(
+    page.getByRole('dialog', { name: 'Order details' }),
+  ).toContainText('Python Basics');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: /All orders/ }).click();
+  await expect(page).toHaveURL('/orders');
+});
+
+test('admin dashboard retries a failed request and renders empty sections', async ({
+  page,
+}) => {
+  await session(page);
+  let fail = true;
+  await page.route('**/api/v1/dashboard/admin/**', (route) =>
+    fail
+      ? route.fulfill({ status: 503, json: { detail: 'Unavailable' } })
+      : route.fulfill({
+          json: {
+            metrics: {
+              total_users: 0,
+              active_learners: 0,
+              instructors: 0,
+              total_courses: 0,
+              published_courses: 0,
+              total_enrollments: 0,
+              enrollments_30d: 0,
+              gross_revenue: '0.00',
+              orders_30d: 0,
+            },
+            currency: 'INR',
+            enrollment_trend: [],
+            revenue_trend: [],
+            course_status_counts: [],
+            recent_orders: [],
+          },
+        }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toHaveText(
+    'Unable to load the admin dashboard. Please try again.',
+  );
+  fail = false;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(
+    page.getByText('No enrollment activity in this period.'),
+  ).toBeVisible();
+  await expect(page.getByText('No revenue in this period.')).toBeVisible();
+  await expect(page.getByText('No courses have been created.')).toBeVisible();
+  await expect(page.getByText('No orders yet.')).toBeVisible();
+});

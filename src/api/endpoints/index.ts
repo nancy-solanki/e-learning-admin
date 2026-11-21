@@ -94,6 +94,7 @@ export const ENDPOINTS = {
     LIST: '/api/v1/transaction/',
   },
   DASHBOARD: {
+    ADMIN: '/api/v1/dashboard/admin/',
     INSTRUCTOR: '/api/v1/dashboard/instructor/',
   },
   BANK: {

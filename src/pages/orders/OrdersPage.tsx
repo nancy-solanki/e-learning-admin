@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeading } from '../../components/ui/PageHeading';
 import { Input } from '../../components/ui/Input';
@@ -84,11 +85,12 @@ function OrderDetails({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 export default function OrdersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState<OrderFilters>({
     ordering: '-created_at',
   });
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
+  const selected = searchParams.get('order');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterKey = useMemo(() => JSON.stringify(filters), [filters]);
   const orders = useQuery({
@@ -102,6 +104,12 @@ export default function OrdersPage() {
   function clearFilters() {
     setFilters({ ordering: '-created_at' });
     setPage(1);
+  }
+  function selectOrder(id: string | null) {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('order', id);
+    else next.delete('order');
+    setSearchParams(next, { replace: !id });
   }
 
   return (
@@ -216,7 +224,7 @@ export default function OrdersPage() {
                       <td className="px-5 py-4">
                         <Button
                           aria-label={`View order ${order.id}`}
-                          onClick={() => setSelected(order.id)}
+                          onClick={() => selectOrder(order.id)}
                         >
                           View
                         </Button>
@@ -247,7 +255,7 @@ export default function OrdersPage() {
         )}
       </div>
       {selected && (
-        <OrderDetails id={selected} onClose={() => setSelected(null)} />
+        <OrderDetails id={selected} onClose={() => selectOrder(null)} />
       )}
     </section>
   );

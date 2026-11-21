@@ -23,6 +23,33 @@ export type DashboardRating = {
 
 export type DashboardPeriod = 'daily' | 'monthly' | 'yearly';
 
+export type AdminDashboard = {
+  metrics: {
+    total_users: number;
+    active_learners: number;
+    instructors: number;
+    total_courses: number;
+    published_courses: number;
+    total_enrollments: number;
+    enrollments_30d: number;
+    gross_revenue: string;
+    orders_30d: number;
+  };
+  currency: string;
+  enrollment_trend: { date: string; count: number }[];
+  revenue_trend: { date: string; amount: string }[];
+  course_status_counts: { status: string; count: number }[];
+  recent_orders: {
+    id: string;
+    user_name: string;
+    course_title: string | null;
+    status: string;
+    is_free: boolean;
+    total_paid: string;
+    created_at: string;
+  }[];
+};
+
 export type InstructorDashboard = {
   instructor: { first_name: string };
   metrics: {
@@ -44,6 +71,18 @@ export async function getInstructorDashboard(
 ) {
   return (
     await api.get<InstructorDashboard>(ENDPOINTS.DASHBOARD.INSTRUCTOR, {
+      params: { period },
+      signal,
+    })
+  ).data;
+}
+
+export async function getAdminDashboard(
+  period: DashboardPeriod,
+  signal?: AbortSignal,
+) {
+  return (
+    await api.get<AdminDashboard>(ENDPOINTS.DASHBOARD.ADMIN, {
       params: { period },
       signal,
     })

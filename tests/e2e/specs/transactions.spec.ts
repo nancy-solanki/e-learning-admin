@@ -21,14 +21,7 @@ test('transactions filter, sort, search, paginate and recover from empty results
 }) => {
   await session(page);
   const queries: URL[] = [];
-  await page.route('**/api/v1/wallets/options/**', (route) =>
-    route.fulfill({
-      json: [
-        { id: 'wallet-123', user: { ...learner, full_name: 'Grace Hopper' } },
-      ],
-    }),
-  );
-  await page.route('**/api/v1/transactions/**', (route) => {
+  await page.route('**/api/v1/transaction/**', (route) => {
     const url = new URL(route.request().url());
     queries.push(url);
     const pageNo = Number(url.searchParams.get('page') ?? '1');
@@ -42,12 +35,19 @@ test('transactions filter, sort, search, paginate and recover from empty results
       },
     });
   });
+  await page.route('**/api/v1/wallet/options/', (route) =>
+    route.fulfill({
+      json: [
+        { id: 'wallet-123', user: { ...learner, full_name: 'Grace Hopper' } },
+      ],
+    }),
+  );
   await page.goto('/transactions');
   await expect(
     page.getByRole('heading', { name: 'All Payment Transactions' }),
   ).toBeVisible();
   await expect(page.getByText('TX-001')).toBeVisible();
-  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await drawer.getByLabel('Transaction status').click();
   await page.getByRole('option', { name: 'Pending' }).click();
@@ -90,17 +90,17 @@ test('transactions filter, sort, search, paginate and recover from empty results
     .toBe('Course purchase');
 });
 
-test('transactions list retries, instructors omit wallet filters, and learners are denied', async ({
+test('transaction list retries for admins and instructors and learners are denied', async ({
   page,
 }) => {
-  await session(page, { ...admin, id: 'instructor-id', role: ['instructor'] });
+  await session(page, admin);
   let fail = true;
   let optionCalls = 0;
-  await page.route('**/api/v1/wallets/options/**', (route) => {
+  await page.route('**/api/v1/wallet/options/', (route) => {
     optionCalls++;
     return route.fulfill({ json: [] });
   });
-  await page.route('**/api/v1/transactions/**', (route) =>
+  await page.route('**/api/v1/transaction/**', (route) =>
     fail
       ? route.fulfill({ status: 500, json: {} })
       : route.fulfill({
@@ -118,10 +118,13 @@ test('transactions list retries, instructors omit wallet filters, and learners a
   );
   fail = false;
   await page.getByRole('button', { name: 'Retry' }).click();
-  await page.getByRole('button', { name: 'Filters' }).click();
-  await expect(page.getByLabel('Wallet')).toHaveCount(0);
-  expect(optionCalls).toBe(0);
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await expect(page.getByLabel('Wallet')).toBeVisible();
+  expect(optionCalls).toBe(1);
   await expect(page.getByText('Course purchase')).toBeVisible();
+  await session(page, { ...admin, id: 'instructor-id', role: ['instructor'] });
+  await page.goto('/transactions');
+  await expect(page).toHaveURL('/');
   await session(page, learner);
   await page.goto('/transactions');
   await expect(page).toHaveURL(/auth\/sign-in/);

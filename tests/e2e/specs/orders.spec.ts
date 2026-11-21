@@ -22,7 +22,7 @@ const order = {
 test('orders search, filters, detail and empty results', async ({ page }) => {
   await session(page);
   const requests: URL[] = [];
-  await page.route('**/api/v1/orders/**', (route) => {
+  await page.route('**/api/v1/order/user/**', (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     if (url.pathname.endsWith('/order-12345678-aaaa/'))
@@ -36,6 +36,17 @@ test('orders search, filters, detail and empty results', async ({ page }) => {
       },
     });
   });
+  await page.route('**/api/v1/course/', (route) =>
+    route.fulfill({ json: { count: 0, next: null, results: [] } }),
+  );
+  await page.route('**/api/v1/users/**', (route) =>
+    new URL(route.request().url()).pathname === '/api/v1/users/'
+      ? route.fulfill({ json: [] })
+      : route.fallback(),
+  );
+  await page.route('**/api/v1/coupon/management/**', (route) =>
+    route.fulfill({ json: { count: 0, next: null, results: [] } }),
+  );
   await page.goto('/orders');
   await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
   await expect(page.getByText('Python Basics')).toBeVisible();
@@ -44,12 +55,12 @@ test('orders search, filters, detail and empty results', async ({ page }) => {
   );
   await page.getByLabel('Search orders').fill('SAVE10');
   await searchWait;
-  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('button', { name: /^Filters/ }).click();
   const drawer = page.getByRole('dialog');
   await page.getByLabel('Order status').click();
   await page.getByRole('option', { name: 'Pending' }).click();
   await drawer.getByLabel('Payment type').click();
-  await page.getByRole('option', { name: 'Paid' }).click();
+  await page.getByRole('option', { name: 'Paid', exact: true }).click();
   await drawer.getByLabel('Minimum total paid').fill('25');
   await drawer.getByLabel('Maximum total paid').fill('250');
   await drawer.getByLabel('Order sorting').click();
@@ -87,7 +98,7 @@ test('order list and detail failures can be retried; learners are denied access'
   await session(page);
   let failList = true;
   let failDetail = true;
-  await page.route('**/api/v1/orders/**', (route) => {
+  await page.route('**/api/v1/order/user/**', (route) => {
     if (route.request().url().endsWith('/order-12345678-aaaa/'))
       return route.fulfill(
         failDetail ? { status: 503, json: {} } : { json: order },

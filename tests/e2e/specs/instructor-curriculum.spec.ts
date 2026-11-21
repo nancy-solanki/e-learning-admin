@@ -590,15 +590,15 @@ test('video and thumbnail inputs use the shared file selection control', async (
   await expect(page.locator('#lecture-thumbnail').locator('..')).toHaveClass(
     /ui-file-dropzone/,
   );
-  await page.locator('#lecture-video').setInputFiles({
-    name: 'lesson.mp4',
-    mimeType: 'video/mp4',
-    buffer: Buffer.from('video'),
-  });
   await page.locator('#lecture-thumbnail').setInputFiles({
     name: 'thumbnail.png',
     mimeType: 'image/png',
     buffer: Buffer.from('image'),
+  });
+  await page.locator('#lecture-video').setInputFiles({
+    name: 'lesson.mp4',
+    mimeType: 'video/mp4',
+    buffer: Buffer.from('video'),
   });
   await expect(page.getByText('lesson.mp4')).toBeVisible();
   await expect(page.getByText('thumbnail.png')).toBeVisible();

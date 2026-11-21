@@ -55,7 +55,7 @@ Feature: Route access and session boundaries
     Then I see the heading "Page not found"
     When I follow the link "Back to home"
     Then the URL is "/"
-    And I see the heading "Welcome, Ada to your dashboard"
+    And I see the heading "Admin dashboard"
 
   Scenario: A learner cannot access the course catalog
     Given I am signed in as learner

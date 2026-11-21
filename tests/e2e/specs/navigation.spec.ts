@@ -9,12 +9,10 @@ test('static welcome and responsive navigation', async ({
   await session(page);
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Welcome, Ada to your dashboard' }),
+    page.getByRole('heading', { name: 'Admin dashboard' }),
   ).toBeVisible();
   await expect(
-    page.getByText('Manage your learning community from one place.', {
-      exact: false,
-    }),
+    page.getByText('Platform activity and performance at a glance.'),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -82,7 +80,7 @@ test('account dropdown supports keyboard navigation and SPA profile routing', as
   await session(page);
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Welcome, Ada to your dashboard' }),
+    page.getByRole('heading', { name: 'Admin dashboard' }),
   ).toBeVisible();
   await expect(page.getByText('Manage profile', { exact: true })).toHaveCount(
     0,

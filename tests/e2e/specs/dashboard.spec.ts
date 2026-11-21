@@ -229,14 +229,17 @@ test('admin dashboard shows platform metrics, trends, course status and recent o
   await expect(page.getByText('in review')).toBeVisible();
   await page.getByRole('button', { name: 'monthly', exact: true }).click();
   await expect.poll(() => periods).toEqual(['daily', 'monthly']);
+  await page.getByRole('link', { name: /All orders/ }).click();
+  await expect(page).toHaveURL('/orders');
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: 'Admin dashboard' }),
+  ).toBeVisible();
   await page.getByRole('link', { name: /Python Basics.*Grace Hopper/ }).click();
   await expect(page).toHaveURL(/\/orders\?order=order-1$/);
   await expect(
     page.getByRole('dialog', { name: 'Order details' }),
   ).toContainText('Python Basics');
-  await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: /All orders/ }).click();
-  await expect(page).toHaveURL('/orders');
 });
 
 test('admin dashboard retries a failed request and renders empty sections', async ({
@@ -278,6 +281,8 @@ test('admin dashboard retries a failed request and renders empty sections', asyn
     page.getByText('No enrollment activity in this period.'),
   ).toBeVisible();
   await expect(page.getByText('No revenue in this period.')).toBeVisible();
-  await expect(page.getByText('No courses have been created.')).toBeVisible();
+  await expect(
+    page.getByText('No courses have been created yet.'),
+  ).toBeVisible();
   await expect(page.getByText('No orders yet.')).toBeVisible();
 });

@@ -81,9 +81,33 @@ export function MediaUpload({
               alt={previewAlt}
             />
           )}
-          <Button onClick={() => setReplacing(true)} disabled={disabled}>
-            Re-upload
-          </Button>
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            {file && (
+              <p
+                className="max-w-48 truncate text-xs text-slate-500"
+                title={file.name}
+              >
+                {file.name}
+              </p>
+            )}
+            <Button onClick={() => setReplacing(true)} disabled={disabled}>
+              Re-upload
+            </Button>
+            {file && (
+              <button
+                type="button"
+                className="text-xs font-medium text-slate-500 underline hover:text-rose-600"
+                aria-label={`Remove ${file.name}`}
+                disabled={disabled}
+                onClick={() => {
+                  onChange(null);
+                  setReplacing(false);
+                }}
+              >
+                Remove selected file
+              </button>
+            )}
+          </div>
         </div>
       )}
       {file && replacing && (

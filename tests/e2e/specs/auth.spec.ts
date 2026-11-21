@@ -42,7 +42,7 @@ test('sign-in success, home navigation, and failed server logout', async ({
   await page.goto('/auth/sign-in');
   await controls.signIn(admin.email, 'password');
   await expect(
-    page.getByRole('heading', { name: 'Welcome, Ada to your dashboard' }),
+    page.getByRole('heading', { name: 'Admin dashboard' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Profile', exact: true }).click();
@@ -149,7 +149,7 @@ test('forgot password validates email and reports delivery success and failure',
   await expect(page.getByText('Enter a valid email address.')).toBeVisible();
   await page.getByLabel('Email').fill('ada@example.com');
   await page.getByRole('button', { name: 'Send reset link' }).click();
-  await expect(page.getByRole('status')).toContainText('Reset link sent.');
+  await expect(page.getByRole('alert')).toContainText('Reset link sent.');
   expect(payload).toEqual({ email: 'ada@example.com' });
   fail = true;
   await page.getByRole('button', { name: 'Send reset link' }).click();
@@ -183,14 +183,16 @@ test('password reset and account activation submit the correct payloads', async 
   await expect(
     page.getByText('Password must be at least 8 characters.'),
   ).toBeVisible();
-  await page.getByLabel('New password').fill('new-strong-password');
+  await page
+    .getByPlaceholder('At least 8 characters')
+    .fill('new-strong-password');
   await page.getByRole('button', { name: 'Reset password' }).click();
-  await expect(page.getByRole('status')).toContainText(
+  await expect(page.getByRole('alert')).toContainText(
     'Password reset successfully.',
   );
   await page.goto('/auth/activate-account/user-2/activation-token');
   await page.getByRole('button', { name: 'Activate account' }).click();
-  await expect(page.getByRole('status')).toContainText('Account activated.');
+  await expect(page.getByRole('alert')).toContainText('Account activated.');
   expect(calls).toEqual([
     {
       path: '/api/v1/auth/reset-password/reset-token/user-1/',
@@ -208,7 +210,7 @@ test('invalid password reset links show the server error', async ({ page }) => {
     route.fulfill({ status: 400, json: { detail: 'This link has expired.' } }),
   );
   await page.goto('/auth/reset-password/user-1/expired-token');
-  await page.getByLabel('New password').fill('valid-password');
+  await page.getByPlaceholder('At least 8 characters').fill('valid-password');
   await page.getByRole('button', { name: 'Reset password' }).click();
   await expect(page.getByRole('alert')).toContainText('This link has expired.');
 });

@@ -18,6 +18,7 @@ import {
 } from 'react-router-dom';
 import { clearSession } from '../../state/session';
 import { canAccessPath, useAccessState } from '../../state/access';
+import { Notifications } from './Notifications';
 
 const pageTitles: Record<string, string> = {
   '/enrollments': 'Enrollment management',
@@ -231,6 +232,7 @@ export default function AdminLayout() {
             </span>
           </div>
           <div className="flex items-center gap-3">
+            {user?.id && <Notifications userId={String(user.id)} />}
             <button
               type="button"
               aria-label="Toggle fullscreen"

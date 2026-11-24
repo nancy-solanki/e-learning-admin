@@ -1,6 +1,9 @@
 export const ENDPOINTS = {
   USER: {
     ME: '/api/v1/users/me/',
+    NOTIFICATIONS: '/api/v1/users/me/notifications/',
+    NOTIFICATION_READ: (id: string) =>
+      `/api/v1/users/me/notifications/${encodeURIComponent(id)}/read/`,
     LIST: '/api/v1/users/',
     INVITE: '/api/v1/users/invite/',
     RESEND_INVITE: (id: string) =>

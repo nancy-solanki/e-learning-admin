@@ -22,6 +22,8 @@ export const test = base.extend<{
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/v1/auth/csrf/') {
         await route.fulfill({ json: { csrfToken: 'csrf' } });
+      } else if (path === '/api/v1/users/me/notifications/') {
+        await route.fulfill({ json: [] });
       } else if (
         ['/api/v1/users/me/', '/api/v1/auth/refresh/'].includes(path)
       ) {

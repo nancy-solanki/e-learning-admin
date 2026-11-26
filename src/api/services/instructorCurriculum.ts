@@ -33,7 +33,7 @@ export async function saveInstructorLecture(data: FormData, id?: string) {
     order,
     course: String(data.get('course') ?? ''),
     section: String(data.get('section') ?? ''),
-    resources: [],
+    resources: parseResources(String(data.get('resources') ?? '[]')),
   };
   const content = String(data.get('document_content') ?? '');
   if (content) payload.document_content = content;
@@ -43,9 +43,29 @@ export async function saveInstructorLecture(data: FormData, id?: string) {
   if (thumbnail instanceof File && thumbnail.size > 0)
     payload.thumbnail = thumbnail;
   if (!id) return createInstructorLecture(payload);
-  const changes = { ...payload };
-  delete changes.resources;
-  return patchInstructorLecture(id, changes);
+  return patchInstructorLecture(id, payload);
+}
+
+function parseResources(
+  value: string,
+): NonNullable<InstructorLecturePayload['resources']> {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (
+        item,
+      ): item is NonNullable<InstructorLecturePayload['resources']>[number] =>
+        !!item &&
+        typeof item === 'object' &&
+        typeof item.key === 'string' &&
+        typeof item.name === 'string' &&
+        typeof item.content_type === 'string' &&
+        typeof item.size === 'number',
+    );
+  } catch {
+    return [];
+  }
 }
 
 export async function deleteInstructorLecture(id: string) {

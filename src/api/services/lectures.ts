@@ -37,7 +37,7 @@ export interface InstructorLecturePayload {
   course: string;
   section: string;
   document_content?: string;
-  resources?: unknown[];
+  resources?: LectureResource[];
   source?: string | null;
   thumbnail?: File | null;
 }
@@ -48,6 +48,13 @@ export interface MultipartUploadSession {
   part_size: number;
 }
 
+export interface LectureResource {
+  key: string;
+  name: string;
+  content_type: string;
+  size: number;
+}
+
 export interface MultipartPart {
   ETag: string;
   PartNumber: number;
@@ -56,11 +63,15 @@ export interface MultipartPart {
 const multipartEndpoint = ENDPOINTS.LECTURE.MULTIPART_UPLOAD;
 const s3Transport = axios.create({ timeout: 0 });
 
-export async function startLectureVideoUpload(file: File) {
+export async function startLectureVideoUpload(
+  file: File,
+  kind: 'video' | 'resource' = 'video',
+) {
   const { data } = await api.post<MultipartUploadSession>(multipartEndpoint, {
     filename: file.name,
-    content_type: file.type,
+    content_type: file.type || 'application/octet-stream',
     size: file.size,
+    kind,
   });
   return data;
 }
@@ -114,6 +125,16 @@ export async function abortLectureVideoUpload(session: MultipartUploadSession) {
   await api.delete(multipartEndpoint, {
     data: { key: session.key, upload_id: session.upload_id },
   });
+}
+
+export async function getLectureResourceDownloadUrl(
+  key: string,
+): Promise<string> {
+  const { data } = await api.get<{ url: string }>(
+    ENDPOINTS.LECTURE.RESOURCE_DOWNLOAD_URL,
+    { params: { key } },
+  );
+  return data.url;
 }
 
 export type InstructorLectureChanges = Partial<InstructorLecturePayload>;

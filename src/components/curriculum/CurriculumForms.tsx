@@ -10,12 +10,56 @@ import { useObjectUrl } from '../../hooks/useObjectUrl';
 import {
   abortLectureVideoUpload,
   completeLectureVideoUpload,
+  getLectureResourceDownloadUrl,
   getLectureVideoPartUrl,
   putLectureVideoPart,
   startLectureVideoUpload,
+  type LectureResource,
   type MultipartPart,
   type MultipartUploadSession,
 } from '../../api/services/lectures';
+
+function isLectureResource(value: unknown): value is LectureResource {
+  if (!value || typeof value !== 'object') return false;
+  const resource = value as Partial<LectureResource>;
+  return (
+    typeof resource.key === 'string' &&
+    typeof resource.name === 'string' &&
+    typeof resource.content_type === 'string' &&
+    typeof resource.size === 'number'
+  );
+}
+
+async function uploadLectureResource(file: File): Promise<LectureResource> {
+  const session = await startLectureVideoUpload(file, 'resource');
+  const parts: MultipartPart[] = [];
+  try {
+    const partCount = Math.ceil(file.size / session.part_size);
+    for (let number = 1; number <= partCount; number += 1) {
+      const start = (number - 1) * session.part_size;
+      const url = await getLectureVideoPartUrl(session, number);
+      const ETag = await putLectureVideoPart(
+        url,
+        file.slice(start, Math.min(start + session.part_size, file.size)),
+      );
+      parts.push({ ETag, PartNumber: number });
+    }
+    await completeLectureVideoUpload(session, parts);
+    return {
+      key: session.key,
+      name: file.name,
+      content_type: file.type || 'application/octet-stream',
+      size: file.size,
+    };
+  } catch (error) {
+    try {
+      await abortLectureVideoUpload(session);
+    } catch {
+      // Keep the original upload error for the form.
+    }
+    throw error;
+  }
+}
 
 export function SectionForm({
   record,
@@ -93,6 +137,12 @@ export function LectureForm({
     record?.lecture_type ?? 'video',
   );
   const [file, setFile] = useState<File | null>(null);
+  const [resourceFiles, setResourceFiles] = useState<File[]>([]);
+  const [resources, setResources] = useState<LectureResource[]>(() =>
+    Array.isArray(record?.resources)
+      ? record.resources.filter(isLectureResource)
+      : [],
+  );
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -130,7 +180,31 @@ export function LectureForm({
     data.set('is_preview', data.has('is_preview') ? 'true' : 'false');
     data.delete('source');
     data.delete('thumbnail');
+    data.delete('resources');
     if (thumbnail) data.set('thumbnail', thumbnail);
+    if (resourceFiles.length) {
+      setUploading(true);
+      setUploadError('');
+      try {
+        const uploaded: LectureResource[] = [];
+        for (const resourceFile of resourceFiles) {
+          uploaded.push(await uploadLectureResource(resourceFile));
+        }
+        const nextResources = [...resources, ...uploaded];
+        setResources(nextResources);
+        setResourceFiles([]);
+        data.set('resources', JSON.stringify(nextResources));
+      } catch (error) {
+        setUploadError(
+          error instanceof Error ? error.message : 'Resource upload failed.',
+        );
+        setUploading(false);
+        return;
+      }
+      setUploading(false);
+    } else {
+      data.set('resources', JSON.stringify(resources));
+    }
     if (type === 'video' && file) {
       setUploading(true);
       setUploadError('');
@@ -342,6 +416,73 @@ export function LectureForm({
             />
           </Field>
         )}
+        <Field
+          label="Additional resources (optional)"
+          htmlFor="lecture-resources"
+        >
+          <Input
+            id="lecture-resources"
+            type="file"
+            multiple
+            onChange={(event) =>
+              setResourceFiles(Array.from(event.target.files ?? []))
+            }
+          />
+          <p className="mt-1 text-sm text-slate-600">
+            Add PDFs, documents, ZIPs, or other files. Maximum size is 1 GiB per
+            file.
+          </p>
+          {resourceFiles.length > 0 && (
+            <p className="mt-2 text-sm" aria-live="polite">
+              Selected: {resourceFiles.map((item) => item.name).join(', ')}
+            </p>
+          )}
+          {resources.length > 0 && (
+            <ul className="mt-3 grid gap-2">
+              {resources.map((resource) => (
+                <li
+                  key={resource.key}
+                  className="flex items-center gap-3 text-sm"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {resource.name}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-violet-700 underline"
+                    onClick={async () => {
+                      try {
+                        window.location.assign(
+                          await getLectureResourceDownloadUrl(resource.key),
+                        );
+                      } catch (downloadError) {
+                        setUploadError(
+                          downloadError instanceof Error
+                            ? downloadError.message
+                            : 'Could not create a download link.',
+                        );
+                      }
+                    }}
+                  >
+                    Download
+                  </button>
+                  <button
+                    type="button"
+                    className="text-red-700 underline"
+                    onClick={() =>
+                      setResources((current) =>
+                        current.filter((item) => item.key !== resource.key),
+                      )
+                    }
+                    aria-label={`Remove ${resource.name}`}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Field>
         <Field label="Thumbnail (optional)" htmlFor="lecture-thumbnail">
           {thumbnailPreviewUrl || (!thumbnail && record?.thumbnail) ? (
             <MediaUpload

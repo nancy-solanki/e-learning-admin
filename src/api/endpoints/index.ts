@@ -50,6 +50,7 @@ export const ENDPOINTS = {
   },
   LECTURE: {
     MULTIPART_UPLOAD: '/api/v1/lecture/uploads/multipart/',
+    RESOURCE_DOWNLOAD_URL: '/api/v1/lecture/resources/download-url/',
     ADMIN_LIST: '/api/v1/lecture/instructor/all/',
     ADMIN_DETAIL: (id: string) =>
       `/api/v1/lecture/instructor/all/${encodeURIComponent(id)}/`,

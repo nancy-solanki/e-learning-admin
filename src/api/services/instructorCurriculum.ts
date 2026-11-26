@@ -38,7 +38,7 @@ export async function saveInstructorLecture(data: FormData, id?: string) {
   const content = String(data.get('document_content') ?? '');
   if (content) payload.document_content = content;
   const source = data.get('source');
-  if (source instanceof File && source.size > 0) payload.source = source;
+  if (typeof source === 'string' && source) payload.source = source;
   const thumbnail = data.get('thumbnail');
   if (thumbnail instanceof File && thumbnail.size > 0)
     payload.thumbnail = thumbnail;

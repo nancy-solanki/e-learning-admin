@@ -49,6 +49,7 @@ export const ENDPOINTS = {
       `/api/v1/section/instructor/all/${encodeURIComponent(id)}/submit/`,
   },
   LECTURE: {
+    MULTIPART_UPLOAD: '/api/v1/lecture/uploads/multipart/',
     ADMIN_LIST: '/api/v1/lecture/instructor/all/',
     ADMIN_DETAIL: (id: string) =>
       `/api/v1/lecture/instructor/all/${encodeURIComponent(id)}/`,

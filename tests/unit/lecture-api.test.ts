@@ -151,14 +151,13 @@ it('creates document lectures as JSON and supports PUT, PATCH, and soft-delete',
   expect(JSON.parse(calls[1].data)).not.toHaveProperty('status');
 });
 
-it('sends video and thumbnail uploads as multipart data', async () => {
-  const source = new File(['video'], 'lesson.mp4', { type: 'video/mp4' });
+it('sends the uploaded video key and thumbnail as lecture data', async () => {
   const thumbnail = new File(['image'], 'thumb.png', { type: 'image/png' });
   api.defaults.adapter = async (config) => {
     expect(config.method).toBe('post');
     expect(config.headers.get('Content-Type')).toBe(false);
     const body = config.data as FormData;
-    expect(body.get('source')).toBe(source);
+    expect(body.get('source')).toBe('videos/lesson.mp4');
     expect(body.get('thumbnail')).toBe(thumbnail);
     expect(body.get('is_preview')).toBe('false');
     expect(body.get('resources')).toBe('[]');
@@ -173,7 +172,7 @@ it('sends video and thumbnail uploads as multipart data', async () => {
     course: 'course-uuid',
     section: 'section-uuid',
     resources: [],
-    source,
+    source: 'videos/lesson.mp4',
     thumbnail,
   });
 });

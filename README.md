@@ -75,6 +75,9 @@ filesystem. The health endpoint checks the frontend server, not the API.
 The CI/CD workflow can deploy to an existing ECS service after the setup below.
 It does not provision AWS resources. Configure backend CORS, CSRF, and cookies
 for the production frontend origin as described below.
+The S3 bucket serving multipart video uploads must allow browser `PUT` requests
+from the production frontend origin and expose the `ETag` response header;
+the lecture form reads each part's ETag to complete the upload.
 
 ## Checks
 

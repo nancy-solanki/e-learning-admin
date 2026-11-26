@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { Field, Input, Textarea } from '../ui/Input';
 import { Select } from '../ui/Select';
@@ -7,6 +7,15 @@ import { MediaUpload } from '../ui/MediaUpload';
 import type { AdminSection } from '../../api/services/sections';
 import type { AdminLecture, LectureType } from '../../api/services/lectures';
 import { useObjectUrl } from '../../hooks/useObjectUrl';
+import {
+  abortLectureVideoUpload,
+  completeLectureVideoUpload,
+  getLectureVideoPartUrl,
+  putLectureVideoPart,
+  startLectureVideoUpload,
+  type MultipartPart,
+  type MultipartUploadSession,
+} from '../../api/services/lectures';
 
 export function SectionForm({
   record,
@@ -86,11 +95,20 @@ export function LectureForm({
   const [file, setFile] = useState<File | null>(null);
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadSession, setUploadSession] =
+    useState<MultipartUploadSession | null>(null);
+  const [uploadedParts, setUploadedParts] = useState<MultipartPart[]>([]);
+  const [failedPart, setFailedPart] = useState<number | null>(null);
+  const [uploadBytes, setUploadBytes] = useState(0);
+  const [uploadError, setUploadError] = useState('');
+  const uploadAbort = useRef<AbortController | null>(null);
+  const cancelled = useRef(false);
   const videoPreviewUrl = useObjectUrl(file);
   const thumbnailPreviewUrl = useObjectUrl(thumbnail);
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || uploading) return;
     const data = new FormData(event.currentTarget);
     const title = String(data.get('title') ?? '').trim();
     const description = String(data.get('description') ?? '').trim();
@@ -111,12 +129,100 @@ export function LectureForm({
     data.set('lecture_type', type);
     data.set('is_preview', data.has('is_preview') ? 'true' : 'false');
     data.delete('source');
-    if (type === 'video' && file) data.set('source', file);
     data.delete('thumbnail');
     if (thumbnail) data.set('thumbnail', thumbnail);
+    if (type === 'video' && file) {
+      setUploading(true);
+      setUploadError('');
+      cancelled.current = false;
+      uploadAbort.current = new AbortController();
+      try {
+        const session = uploadSession ?? (await startLectureVideoUpload(file));
+        setUploadSession(session);
+        const partCount = Math.ceil(file.size / session.part_size);
+        const parts = new Map(
+          uploadedParts.map((part) => [part.PartNumber, part]),
+        );
+        let completedBytes = [...parts.keys()].reduce((total, number) => {
+          const start = (number - 1) * session.part_size;
+          return total + Math.min(session.part_size, file.size - start);
+        }, 0);
+        setUploadBytes(completedBytes);
+        for (let number = 1; number <= partCount; number += 1) {
+          if (parts.has(number)) continue;
+          const start = (number - 1) * session.part_size;
+          const chunk = file.slice(
+            start,
+            Math.min(start + session.part_size, file.size),
+          );
+          try {
+            const url = await getLectureVideoPartUrl(session, number);
+            const ETag = await putLectureVideoPart(
+              url,
+              chunk,
+              uploadAbort.current.signal,
+            );
+            const part = { ETag, PartNumber: number };
+            parts.set(number, part);
+            setUploadedParts(
+              [...parts.values()].sort((a, b) => a.PartNumber - b.PartNumber),
+            );
+            completedBytes += chunk.size;
+            setUploadBytes(completedBytes);
+            setFailedPart(null);
+          } catch (error) {
+            setFailedPart(number);
+            throw error;
+          }
+        }
+        const key = await completeLectureVideoUpload(
+          session,
+          [...parts.values()].sort((a, b) => a.PartNumber - b.PartNumber),
+        );
+        data.set('source', key);
+        setUploadSession(null);
+        setUploadedParts([]);
+        onSubmit(data);
+      } catch (error) {
+        if (!cancelled.current)
+          setUploadError(
+            error instanceof Error ? error.message : 'Video upload failed.',
+          );
+      } finally {
+        uploadAbort.current = null;
+        setUploading(false);
+      }
+      return;
+    }
     onSubmit(data);
   }
+  async function cancelUpload() {
+    cancelled.current = true;
+    uploadAbort.current?.abort();
+    if (uploadSession) {
+      try {
+        await abortLectureVideoUpload(uploadSession);
+      } catch (error) {
+        setUploadError(
+          error instanceof Error
+            ? error.message
+            : 'Could not cancel the upload.',
+        );
+        return;
+      }
+    }
+    setUploadSession(null);
+    setUploadedParts([]);
+    setFailedPart(null);
+    setUploadBytes(0);
+    setUploadError('');
+    setFile(null);
+  }
   function chooseFile(next?: File | null) {
+    if (uploadSession && next !== file) {
+      setFileError('Cancel the current upload before choosing another video.');
+      return;
+    }
     if (next && !next.type.startsWith('video/')) {
       setFileError('Choose a video file.');
       return;
@@ -134,7 +240,7 @@ export function LectureForm({
   }
   return (
     <form onSubmit={submit}>
-      <fieldset disabled={pending} className="grid gap-6">
+      <fieldset disabled={pending || uploading} className="grid gap-6">
         <Field label="Lecture title" htmlFor="lecture-title" required>
           <Input
             id="lecture-title"
@@ -267,17 +373,61 @@ export function LectureForm({
             />
           )}
         </Field>
-        {(error || fileError) && (
+        {uploadSession && file && (
+          <div className="grid gap-2 text-sm" aria-live="polite">
+            <p role="status">
+              {uploading
+                ? 'Uploading video parts…'
+                : failedPart
+                  ? `Part ${failedPart} failed.`
+                  : 'Upload paused.'}{' '}
+              {Math.round((uploadBytes / file.size) * 100)}% ({uploadBytes} /{' '}
+              {file.size} bytes)
+            </p>
+            <progress className="w-full" max={file.size} value={uploadBytes} />
+            {failedPart !== null && !uploading && (
+              <Button type="submit" variant="secondary">
+                Retry failed part
+              </Button>
+            )}
+            <p className="text-slate-600">
+              After upload, video processing may take time before the HLS
+              playlist is playable.
+            </p>
+          </div>
+        )}
+        {(error || fileError || uploadError) && (
           <p role="alert" className="text-sm text-red-700">
-            {error || fileError}
+            {error || fileError || uploadError}
           </p>
         )}
         <div>
-          <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? 'Saving…' : record ? 'Save changes' : 'Create lecture'}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={pending || uploading}
+          >
+            {uploading
+              ? 'Uploading…'
+              : pending
+                ? 'Saving…'
+                : record
+                  ? 'Save changes'
+                  : 'Create lecture'}
           </Button>
         </div>
       </fieldset>
+      {uploadSession && (
+        <div className="mt-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void cancelUpload()}
+          >
+            Cancel upload
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

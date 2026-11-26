@@ -389,7 +389,9 @@ function Curriculum({ courseId }: { courseId: string }) {
     onSuccess: async () => {
       await refresh('lectures');
       setLectureEditor(null);
-      setNotice('Lecture saved.');
+      setNotice(
+        'Lecture saved. Video processing may still be underway before the HLS playlist is playable.',
+      );
     },
   });
   const lectureDelete = useMutation({

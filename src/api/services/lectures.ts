@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { api } from '../axios';
 import { ENDPOINTS } from '../endpoints';
 
@@ -21,6 +22,7 @@ export interface AdminLecture {
   lecture_type: LectureType;
   is_preview: boolean;
   source: string | null;
+  playback_url?: string | null;
   thumbnail: string | null;
   resources: unknown | null;
   document_content?: string | null;
@@ -36,8 +38,82 @@ export interface InstructorLecturePayload {
   section: string;
   document_content?: string;
   resources?: unknown[];
-  source?: File | null;
+  source?: string | null;
   thumbnail?: File | null;
+}
+
+export interface MultipartUploadSession {
+  key: string;
+  upload_id: string;
+  part_size: number;
+}
+
+export interface MultipartPart {
+  ETag: string;
+  PartNumber: number;
+}
+
+const multipartEndpoint = ENDPOINTS.LECTURE.MULTIPART_UPLOAD;
+const s3Transport = axios.create({ timeout: 0 });
+
+export async function startLectureVideoUpload(file: File) {
+  const { data } = await api.post<MultipartUploadSession>(multipartEndpoint, {
+    filename: file.name,
+    content_type: file.type,
+    size: file.size,
+  });
+  return data;
+}
+
+export async function getLectureVideoPartUrl(
+  session: MultipartUploadSession,
+  part_number: number,
+): Promise<string> {
+  const { data } = await api.put<{
+    url?: string;
+    presigned_url?: string;
+    upload_url?: string;
+  }>(multipartEndpoint, {
+    key: session.key,
+    upload_id: session.upload_id,
+    part_number,
+  });
+  const url = data.url ?? data.presigned_url ?? data.upload_url;
+  if (!url) throw new Error('The server did not return a presigned part URL.');
+  return url;
+}
+
+export async function putLectureVideoPart(
+  url: string,
+  chunk: Blob,
+  signal?: AbortSignal,
+) {
+  const response = await s3Transport.put(url, chunk, {
+    // S3 must see the raw bytes and return ETag to browser JS (via bucket CORS).
+    transformRequest: [(body) => body],
+    signal,
+  });
+  const etag = response.headers.etag;
+  if (!etag) throw new Error('S3 did not return an ETag for this part.');
+  return etag;
+}
+
+export async function completeLectureVideoUpload(
+  session: MultipartUploadSession,
+  parts: MultipartPart[],
+) {
+  await api.patch(multipartEndpoint, {
+    key: session.key,
+    upload_id: session.upload_id,
+    parts,
+  });
+  return session.key;
+}
+
+export async function abortLectureVideoUpload(session: MultipartUploadSession) {
+  await api.delete(multipartEndpoint, {
+    data: { key: session.key, upload_id: session.upload_id },
+  });
 }
 
 export type InstructorLectureChanges = Partial<InstructorLecturePayload>;
@@ -145,7 +221,7 @@ export async function patchAdminLecture(
 function lectureRequestBody(
   payload: InstructorLectureChanges,
 ): InstructorLectureChanges | FormData {
-  const files = [payload.source, payload.thumbnail].filter(
+  const files = [payload.thumbnail].filter(
     (value): value is File => value instanceof File,
   );
   if (!files.length) return payload;

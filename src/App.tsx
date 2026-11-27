@@ -17,6 +17,11 @@ import {
 } from './state/session';
 import axios from 'axios';
 import { getCurrentUser } from './state/profile';
+import { queryClient } from './state/queryClient';
+import {
+  fetchNotifications,
+  notificationQueryKey,
+} from './api/services/notifications';
 import { getAccessibleDestination, resolveAppRole } from './state/access';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
@@ -80,6 +85,17 @@ function SessionGate() {
       .then((user) => {
         if (active) {
           setSessionUser(user);
+          // Prime the shared notification cache on every restored session,
+          // including a full page refresh. The bell observes this same query.
+          void queryClient
+            .fetchQuery({
+              queryKey: notificationQueryKey,
+              queryFn: () => fetchNotifications(),
+              staleTime: 0,
+            })
+            .catch(() => {
+              // Notification failures must not block session restoration.
+            });
           setStatus('ready');
         }
       })

@@ -31,13 +31,31 @@ let generation = 0;
 export function resetCsrf() {
   csrfToken = undefined;
 }
+function canReadApiCsrfCookie() {
+  if (typeof document === 'undefined') return false;
+  const apiHost = new URL(API_ROOT || window.location.origin).hostname;
+  return apiHost === window.location.hostname;
+}
+function hasApiCsrfCookie() {
+  if (!canReadApiCsrfCookie()) return true;
+  return document.cookie
+    .split(';')
+    .some((cookie) => cookie.trim().startsWith('csrftoken='));
+}
+function retainApiCsrfCookie(token: string) {
+  if (hasApiCsrfCookie() || !canReadApiCsrfCookie()) return;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `csrftoken=${encodeURIComponent(token)}; Path=/; SameSite=Lax${secure}`;
+}
 async function ensureCsrf() {
-  if (csrfToken) return csrfToken;
+  if (csrfToken && hasApiCsrfCookie()) return csrfToken;
+  csrfToken = undefined;
   csrfPromise ??= authTransport
     .get<{ csrfToken: string }>(ENDPOINTS.AUTH.CSRF)
     .then(({ data }) => {
       if (!data.csrfToken || typeof data.csrfToken !== 'string')
         throw new Error('Could not initialize CSRF');
+      retainApiCsrfCookie(data.csrfToken);
       csrfToken = data.csrfToken;
       return csrfToken;
     })

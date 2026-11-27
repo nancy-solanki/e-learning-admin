@@ -10,7 +10,12 @@ import { FormNotice, type Notice } from '../../components/ui/FormNotice';
 import { apiErrorMessage } from '../../api/errors';
 import { setCurrentUser } from '../../state/profile';
 import { setSessionUser, clearSessionCache } from '../../state/session';
+import { queryClient } from '../../state/queryClient';
 import { getAccessibleDestination } from '../../state/access';
+import {
+  fetchNotifications,
+  notificationQueryKey,
+} from '../../api/services/notifications';
 import { applyServerErrors } from '../../lib/form';
 import { signInSchema, type SignInValues } from '../../lib/validation';
 
@@ -37,6 +42,15 @@ export default function SignInPage() {
       clearSessionCache();
       setCurrentUser(data);
       setSessionUser(data);
+      void queryClient
+        .fetchQuery({
+          queryKey: notificationQueryKey,
+          queryFn: () => fetchNotifications(),
+          staleTime: 0,
+        })
+        .catch(() => {
+          // Notification loading must not block sign-in navigation.
+        });
       navigate(getAccessibleDestination(data, from), { replace: true });
     } catch (error) {
       applyServerErrors<SignInValues>(error, setError);

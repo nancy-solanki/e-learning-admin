@@ -232,7 +232,7 @@ export default function AdminLayout() {
             </span>
           </div>
           <div className="flex items-center gap-3">
-            {user?.id && <Notifications userId={String(user.id)} />}
+            <Notifications />
             <button
               type="button"
               aria-label="Toggle fullscreen"

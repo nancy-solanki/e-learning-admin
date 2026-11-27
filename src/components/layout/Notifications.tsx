@@ -4,96 +4,142 @@ import { API_ROOT } from '../../api/config';
 import {
   fetchNotifications,
   markNotificationRead,
+  notificationQueryKey,
   type NotificationItem,
 } from '../../api/services/notifications';
 
-const notificationKey = ['notifications'] as const;
-type SocketMessage = { type?: string; data?: NotificationItem };
+type SocketNotification = Omit<NotificationItem, 'is_global' | 'read_at'> & {
+  is_global?: boolean;
+  read_at?: string | null;
+};
+type SocketMessage = { type?: string; data?: SocketNotification };
 
 function socketUrl() {
-  const base = new URL(API_ROOT || '/', window.location.origin);
-  base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
-  base.pathname = '/ws/notifications/';
-  base.search = '';
-  base.hash = '';
-  return base.toString();
+  // Connect directly to the backend. In development API_ROOT points to port
+  // 8000; deployments use their configured API origin.
+  const backendOrigin =
+    API_ROOT ||
+    (import.meta.env.DEV ? 'http://localhost:8000' : window.location.origin);
+  const url = new URL('/ws/notifications/', backendOrigin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.toString();
 }
 
-export function Notifications({ userId }: { userId: string }) {
+export function Notifications() {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
+  const [socketError, setSocketError] = useState(false);
+  const [incoming, setIncoming] = useState<NotificationItem[]>([]);
   const {
     data: notifications = [],
     isLoading,
     isError,
     refetch,
   } = useQuery({
-    queryKey: [...notificationKey, userId],
-    queryFn: ({ signal }) => fetchNotifications(signal),
-    enabled: Boolean(userId),
+    queryKey: notificationQueryKey,
+    queryFn: async ({ signal }) => {
+      const fetched = await fetchNotifications(signal);
+      // Keep events that arrive while this request is in flight; REST remains
+      // authoritative for existing records and supplies fields omitted by WS.
+      const current =
+        client.getQueryData<NotificationItem[]>(notificationQueryKey) ?? [];
+      const fetchedIds = new Set(fetched.map((item) => item.id));
+      return [
+        ...fetched,
+        ...current.filter((item) => !fetchedIds.has(item.id)),
+      ];
+    },
+    // Always load when this user's layout mounts, regardless of socket state.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
   const markRead = useMutation({
     mutationFn: markNotificationRead,
-    onMutate: async (id) => {
-      const key = [...notificationKey, userId];
+    onMutate: async () => {
+      const key = notificationQueryKey;
       await client.cancelQueries({ queryKey: key });
-      const previous = client.getQueryData<NotificationItem[]>(key);
-      client.setQueryData<NotificationItem[]>(key, (current = []) =>
-        current.map((item) =>
-          item.id === id
-            ? { ...item, is_read: true, read_at: new Date().toISOString() }
-            : item,
-        ),
+      return { key };
+    },
+    onSuccess: (updated, _id, context) => {
+      if (!context) return;
+      client.setQueryData<NotificationItem[]>(context.key, (current = []) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
       );
-      return { previous, key };
     },
-    onError: (_error, _id, context) => {
-      if (context) client.setQueryData(context.key, context.previous);
-    },
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: [...notificationKey, userId] }),
   });
 
   useEffect(() => {
-    if (!userId) return;
     let socket: WebSocket | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let delay = 1000;
-    let hadConnection = false;
     const connect = () => {
       if (stopped) return;
-      socket = new WebSocket(socketUrl());
+      try {
+        const url = socketUrl();
+        socket = new WebSocket(url);
+      } catch {
+        timer = setTimeout(connect, delay);
+        delay = Math.min(delay * 2, 30000);
+        return;
+      }
       socket.onopen = () => {
-        hadConnection = true;
         delay = 1000;
-        setReconnecting(false);
-        if (hadConnection) void refetch();
+        setSocketError(false);
       };
       socket.onmessage = (event) => {
-        try {
-          const message = JSON.parse(String(event.data)) as SocketMessage;
-          if (message.type !== 'notification' || !message.data?.id) return;
-          const item = message.data;
-          client.setQueryData<NotificationItem[]>(
-            [...notificationKey, userId],
-            (current = []) => [
-              item,
-              ...current.filter((existing) => existing.id !== item.id),
-            ],
-          );
-        } catch {
-          /* Ignore malformed events. */
-        }
+        void (async () => {
+          try {
+            const raw =
+              event.data instanceof Blob
+                ? await event.data.text()
+                : event.data instanceof ArrayBuffer
+                  ? new TextDecoder().decode(event.data)
+                  : String(event.data);
+            const message = JSON.parse(raw) as SocketMessage;
+            if (message.type === 'connected') return;
+            if (message.type !== 'notification' || !message.data?.id) return;
+            const incoming = message.data;
+            setIncoming((current) =>
+              [
+                incoming,
+                ...current.filter((item) => item.id !== incoming.id),
+              ].slice(0, 3),
+            );
+            window.setTimeout(() => {
+              setIncoming((current) =>
+                current.filter((item) => item.id !== incoming.id),
+              );
+            }, 8000);
+            client.setQueryData<NotificationItem[]>(
+              notificationQueryKey,
+              (current = []) => {
+                const existing = current.find(
+                  (item) => item.id === incoming.id,
+                );
+                const item: NotificationItem = {
+                  ...existing,
+                  ...incoming,
+                  is_global: incoming.is_global ?? existing?.is_global,
+                  read_at: incoming.read_at ?? existing?.read_at ?? null,
+                };
+                return [item, ...current.filter((row) => row.id !== item.id)];
+              },
+            );
+          } catch {
+            /* Ignore malformed events. */
+          }
+        })();
       };
       socket.onclose = () => {
         if (stopped) return;
-        setReconnecting(true);
+        setSocketError(true);
         timer = setTimeout(connect, delay);
         delay = Math.min(delay * 2, 30000);
       };
-      socket.onerror = () => socket?.close();
+      socket.onerror = () => {
+        socket?.close();
+      };
     };
     connect();
     return () => {
@@ -101,14 +147,56 @@ export function Notifications({ userId }: { userId: string }) {
       if (timer) clearTimeout(timer);
       socket?.close();
     };
-  }, [client, userId, refetch]);
+  }, [client, refetch]);
+
+  useEffect(() => {
+    if (open) void refetch();
+  }, [open, refetch]);
 
   const unread = useMemo(
-    () => notifications.filter((item) => !item.is_read).length,
+    () => notifications.filter((item) => item.is_read === false).length,
     [notifications],
   );
   return (
     <div className="relative">
+      {incoming.length > 0 && (
+        <div
+          className="fixed right-4 top-20 z-[60] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+          aria-live="polite"
+          aria-label="New notifications"
+        >
+          {incoming.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-xl border border-violet-200 bg-white p-4 shadow-xl"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {item.title}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-600">{item.message}</p>
+                  <time className="mt-1 block text-[11px] text-slate-400">
+                    {new Date(item.created_at).toLocaleString()}
+                  </time>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss notification"
+                  onClick={() =>
+                    setIncoming((current) =>
+                      current.filter((entry) => entry.id !== item.id),
+                    )
+                  }
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <button
         type="button"
         aria-label={`Open notifications${unread ? `, ${unread} unread` : ''}`}
@@ -142,20 +230,24 @@ export function Notifications({ userId }: { userId: string }) {
             <h2 className="text-sm font-semibold text-slate-800">
               Notifications
             </h2>
-            {reconnecting && (
-              <span role="status" className="text-xs text-amber-600">
-                Reconnecting…
-              </span>
-            )}
           </div>
           <div className="max-h-[min(70vh,28rem)] overflow-y-auto">
+            {socketError && (
+              <p
+                role="status"
+                className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-700"
+              >
+                Live updates are temporarily unavailable. The list can still be
+                refreshed.
+              </p>
+            )}
             {isLoading ? (
               <p role="status" className="p-5 text-sm text-slate-500">
                 Loading notifications…
               </p>
             ) : isError ? (
               <div className="p-5 text-sm text-rose-600">
-                <p role="alert">Couldn’t load notifications.</p>
+                <p role="alert">Couldn’t load notifications from the server.</p>
                 <button
                   className="mt-2 font-medium underline"
                   onClick={() => void refetch()}
@@ -165,7 +257,7 @@ export function Notifications({ userId }: { userId: string }) {
               </div>
             ) : notifications.length === 0 ? (
               <p className="p-5 text-sm text-slate-500">
-                You’re all caught up.
+                No notifications found for this account.
               </p>
             ) : (
               notifications.map((item) => (
@@ -173,6 +265,7 @@ export function Notifications({ userId }: { userId: string }) {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    setOpen(false);
                     if (!item.is_read) markRead.mutate(item.id);
                   }}
                   className={`block w-full border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50 ${!item.is_read ? 'bg-violet-50/60' : ''}`}

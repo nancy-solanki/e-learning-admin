@@ -11,9 +11,16 @@ Feature: Route access and session boundaries
       | /              |
       | /profile       |
       | /users         |
+      | /ratings       |
+      | /orders        |
+      | /transactions  |
+      | /bank-accounts |
       | /categories    |
       | /coupons       |
       | /courses       |
+      | /courses/create |
+      | /courses/course-1/edit |
+      | /courses/course-1/curriculum |
       | /sections      |
       | /lectures      |
       | /wallets       |
@@ -30,6 +37,18 @@ Feature: Route access and session boundaries
       | path      |
       | /sections |
       | /lectures |
+
+  Scenario Outline: Administrators cannot open instructor course tools at <path>
+    Given I am signed in as admin
+    When I open "<path>"
+    Then the URL is "/"
+    And I see the heading "Admin dashboard"
+
+    Examples:
+      | path                         |
+      | /courses/create              |
+      | /courses/course-1/edit       |
+      | /courses/course-1/curriculum |
 
   Scenario: An instructor can open their own wallet
     Given I am signed in as instructor

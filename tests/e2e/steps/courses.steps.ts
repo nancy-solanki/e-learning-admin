@@ -8,12 +8,16 @@ Then('the first course is {string}', async ({ page }, title: string) => {
   await expect(page.locator('article').first()).toContainText(title);
 });
 When('I view the first course', async ({ page }) => {
-  await page.getByRole('button', { name: 'View course' }).first().click();
+  await page.getByRole('link', { name: 'Review course' }).first().click();
 });
 Then(
-  'the course dialog describes {string}',
+  'the course review page shows {string}',
   async ({ page }, title: string) => {
-    await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    await expect(page).toHaveURL(/\/courses\/course-\d+\/view$/);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(
+      page.getByText('Course content review', { exact: true }),
+    ).toBeVisible();
   },
 );
 Then('the course count shows {string}', async ({ page }, text: string) => {

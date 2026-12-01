@@ -162,9 +162,17 @@ test('instructors can access enrollments from navigation and direct URL', async 
     return route.fulfill({ json: envelope([]) });
   });
   await page.goto('/');
-  const menu = page.getByRole('button', { name: 'Open menu', exact: true });
-  if (await menu.isVisible()) await menu.click();
-  await expect(page.getByRole('link', { name: 'Enrollments' })).toBeVisible();
+  const menu = page.locator('button[aria-controls="admin-navigation"]');
+  if (await menu.isVisible()) {
+    if ((await menu.getAttribute('aria-expanded')) === 'false')
+      await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  }
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Enrollments' }),
+  ).toBeVisible();
   await page.goto('/enrollments');
   await expect(page).toHaveURL('/enrollments');
   await expect.poll(() => reportRequests).toBeGreaterThan(0);

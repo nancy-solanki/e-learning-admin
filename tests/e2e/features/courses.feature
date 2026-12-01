@@ -11,10 +11,7 @@ Feature: Admin course catalog
     Then the course count shows "Showing 21 of 21 courses"
     And the first course is "Course 01"
     When I view the first course
-    Then the course dialog describes "Course 01"
-    And the dialog shows "Complete lessons with hands-on exercises."
-    When I press Escape
-    Then the dialog is closed
+    Then the course review page shows "Course 01"
 
 
   Scenario: Search, empty results and server sorting

@@ -206,7 +206,7 @@ test('course filters use category names and tags while omitting slug filters', a
   await expect(drawer.getByLabel('course-tag-slug')).toHaveCount(0);
 });
 
-test('invalid course URL values are ignored and dialog close restores focus', async ({
+test('invalid course URL values are ignored and courses open the review page', async ({
   page,
 }) => {
   await session(page);
@@ -222,52 +222,54 @@ test('invalid course URL values are ignored and dialog close restores focus', as
     page.getByRole('button', { name: 'Previous page', exact: true }),
   ).toHaveCount(0);
   await expect(page.locator('article').nth(2)).toContainText('Deleted');
-  const view = page.getByRole('button', { name: 'View course' }).first();
+  const view = page.getByRole('link', { name: 'Review course' }).first();
   await view.click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Free');
-  await expect(dialog).not.toContainText('instructor-1');
-  await expect(dialog).not.toContainText('category-1');
+  await expect(page).toHaveURL('/courses/course-1/view');
+  await expect(page.getByRole('heading', { name: 'Course 01' })).toBeVisible();
   await expect(
-    dialog.getByRole('img', { name: 'Image unavailable for Course 01' }),
+    page.getByRole('button', { name: 'Course status' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Close dialog' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(view).toBeFocused();
+  await page.getByRole('link', { name: '← Courses' }).click();
+  await expect(page).toHaveURL('/courses');
   await page
     .locator('article')
     .nth(2)
-    .getByRole('button', { name: 'View course' })
+    .getByRole('link', { name: 'Review course' })
     .click();
-  const deleted = page.getByRole('dialog');
-  await expect(
-    deleted.getByRole('button', { name: 'Change status' }),
-  ).toHaveCount(0);
+  await expect(page).toHaveURL('/courses/course-3/view');
+  await expect(page.getByRole('heading', { name: 'Course 03' })).toBeVisible();
 });
 
-test('admins can view course details but cannot change course content or status', async ({
+test('admins can review a course and reject it with a reason', async ({
   page,
+  controls,
 }) => {
   await session(page);
   const state = await mockCourses(page);
   await page.goto('/courses');
-  await page.getByRole('button', { name: 'View course' }).first().click();
-  const details = page.getByRole('dialog', { name: 'Course 01' });
-  await expect(
-    details.getByRole('button', { name: 'Change status' }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole('link', { name: 'Create new course' }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole('link', { name: 'Manage curriculum for Course 01' }),
-  ).toHaveCount(0);
-  expect(state.patchBodies).toEqual([]);
-  expect(
-    state.methods.some((method) =>
-      ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method),
-    ),
-  ).toBe(false);
+  await page.getByRole('link', { name: 'Review course' }).first().click();
+  await expect(page).toHaveURL('/courses/course-1/view');
+  await expect(page.getByRole('heading', { name: 'Course 01' })).toBeVisible();
+  await page.getByRole('button', { name: 'Course status' }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Change publication status',
+  });
+  await controls.choose('New status', 'Rejected', dialog);
+  const submit = dialog.getByRole('button', { name: 'Change status' });
+  await expect(submit).toBeDisabled();
+  await dialog
+    .getByLabel('Rejection reason')
+    .fill('Please add the missing course details.');
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
+  expect(state.patchBodies).toEqual([
+    {
+      status: 'rejected',
+      reject_reason: 'Please add the missing course details.',
+    },
+  ]);
 });
 
 test('scrolling appends courses, stops at the end, and search resets the list', async ({

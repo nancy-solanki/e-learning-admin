@@ -98,6 +98,8 @@ export function canAccessPath(role: AppRole, path: string): boolean {
     return role === 'instructor';
   if (/^\/courses\/[^/]+\/curriculum$/.test(pathname))
     return role === 'instructor';
+  if (/^\/courses\/[^/]+\/view$/.test(pathname))
+    return role === 'admin' || role === 'instructor';
   const page = pageByPath[pathname];
   return page ? canAccessPage(role, page) : false;
 }

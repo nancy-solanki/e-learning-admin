@@ -66,6 +66,16 @@ export async function mockCourses(page: Page) {
       ],
     }),
   );
+  await page.route('**/api/v1/section/instructor/all/**', (route) =>
+    route.fulfill({
+      json: { count: 0, next: null, previous: null, results: [] },
+    }),
+  );
+  await page.route('**/api/v1/lecture/instructor/all/**', (route) =>
+    route.fulfill({
+      json: { count: 0, next: null, previous: null, results: [] },
+    }),
+  );
   await page.route(`**${courseEndpoint}**`, (route) => {
     const request = route.request();
     methods.push(request.method());

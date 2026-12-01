@@ -696,12 +696,12 @@ export default function CoursesPage() {
                           Manage curriculum
                         </Link>
                       )}
-                      <button
-                        className="whitespace-nowrap text-sm text-[#8062bc]"
-                        onClick={() => setSelected(course)}
+                      <Link
+                        to={`/courses/${encodeURIComponent(course.id)}/view`}
+                        className="whitespace-nowrap text-sm text-[#8062bc] hover:underline"
                       >
-                        View course ↗
-                      </button>
+                        {admin ? 'Review course ↗' : 'View course ↗'}
+                      </Link>
                     </div>
                   </footer>
                 </div>

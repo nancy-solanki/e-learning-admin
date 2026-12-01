@@ -35,6 +35,7 @@ import CategoriesPage from './pages/categories/CategoriesPage';
 import LocalizationsPage from './pages/localizations/LocalizationsPage';
 import CouponsPage from './pages/coupons/CouponsPage';
 import CoursesPage from './pages/courses/CoursesPage';
+import CourseReviewPage from './pages/courses/CourseReviewPage';
 import CreateCoursePage from './pages/courses/CreateCoursePage';
 import InstructorCurriculumPage from './pages/curriculum/InstructorCurriculumPage';
 import CurriculumPage from './pages/curriculum/CurriculumPage';
@@ -171,6 +172,10 @@ export default function App() {
               </Route>
               <Route element={<AccessRoute page="courses" />}>
                 <Route path="courses" element={<CoursesPage />} />
+                <Route
+                  path="courses/:courseId/view"
+                  element={<CourseReviewPage />}
+                />
                 <Route
                   path="courses/:courseId/curriculum"
                   element={<InstructorCurriculumPage />}

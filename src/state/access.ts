@@ -17,6 +17,7 @@ export type AppPage =
   | 'users'
   | 'categories'
   | 'localizations'
+  | 'audit-log'
   | 'profile';
 
 const pageByPath: Record<string, AppPage> = {
@@ -34,6 +35,7 @@ const pageByPath: Record<string, AppPage> = {
   '/users': 'users',
   '/categories': 'categories',
   '/localizations': 'localizations',
+  '/audit-log': 'audit-log',
   '/profile': 'profile',
 };
 

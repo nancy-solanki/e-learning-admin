@@ -165,6 +165,13 @@ export const TrashIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const AuditIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6l-7-3Z" />
+    <path d="M9 11h6M9 14.5h4" />
+  </Icon>
+);
+
 export const BankIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="m3 9 9-6 9 6H3ZM5 10v8m5-8v8m4-8v8m5-8v8M3 21h18M4 18h16" />

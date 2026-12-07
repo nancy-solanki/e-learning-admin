@@ -54,9 +54,10 @@ It deploys to an existing ECS service; it does not create AWS infrastructure.
 
 The app includes dashboards, profile, users, courses and course review,
 sections, lectures and multipart media uploads, categories, localizations,
-ratings, coupons, orders, enrollments, wallet and bank account management, and
-transactions. Visible routes and role-specific navigation are defined in
-`src/App.tsx` and `src/config/navigation.ts`. Backend authorization remains
+ratings, coupons, orders, enrollments, wallet and bank account management,
+transactions, and an admin-only audit log of sign-ins, user administration,
+moderation, content, and money changes. Visible routes and role-specific
+navigation are defined in `src/App.tsx` and `src/config/navigation.ts`. Backend authorization remains
 authoritative; frontend route guards only control the interface.
 
 ## Important implementation notes

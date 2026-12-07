@@ -106,6 +106,10 @@ export const ENDPOINTS = {
     LIST: '/api/v1/bank/',
     DETAIL: (id: string | number) => `/api/v1/bank/${id}/`,
   },
+  AUDIT: {
+    LIST: '/api/v1/audit/',
+    DETAIL: (id: string) => `/api/v1/audit/${encodeURIComponent(id)}/`,
+  },
 } as const;
 
 export const authEndpoints = {

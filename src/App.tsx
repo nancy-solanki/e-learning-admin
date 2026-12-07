@@ -45,6 +45,7 @@ import EnrollmentsPage from './pages/enrollments/EnrollmentsPage';
 import RatingsPage from './pages/ratings/RatingsPage';
 import OrdersPage from './pages/orders/OrdersPage';
 import TransactionsPage from './pages/transactions/TransactionsPage';
+import AuditLogPage from './pages/audit/AuditLogPage';
 import NotFoundPage from './pages/NotFoundPage';
 import './styles.css';
 
@@ -227,6 +228,9 @@ export default function App() {
               </Route>
               <Route element={<AccessRoute page="localizations" />}>
                 <Route path="localizations" element={<LocalizationsPage />} />
+              </Route>
+              <Route element={<AccessRoute page="audit-log" />}>
+                <Route path="audit-log" element={<AuditLogPage />} />
               </Route>
             </Route>
           </Route>

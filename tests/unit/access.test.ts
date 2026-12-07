@@ -54,6 +54,7 @@ describe('application role access', () => {
       'sections',
       'lectures',
       'localizations',
+      'audit-log',
     ] as const) {
       expect(canAccessPage('instructor', page)).toBe(false);
     }
@@ -73,6 +74,7 @@ describe('application role access', () => {
       'users',
       'categories',
       'localizations',
+      'audit-log',
       'profile',
     ] as const;
     for (const page of pages) {
@@ -91,6 +93,8 @@ describe('application role access', () => {
     );
     expect(getAccessibleDestination(instructor, '/wallets')).toBe('/wallets');
     expect(getAccessibleDestination(instructor, '/sections')).toBe('/');
+    expect(getAccessibleDestination(instructor, '/audit-log')).toBe('/');
+    expect(getAccessibleDestination(admin, '/audit-log')).toBe('/audit-log');
     expect(getAccessibleDestination(instructor, 'https://example.com')).toBe(
       '/',
     );

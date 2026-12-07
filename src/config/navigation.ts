@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from 'react';
 
 import {
+  AuditIcon,
   BankIcon,
   BookIcon,
   CategoryIcon,
@@ -42,6 +43,7 @@ export const adminNavigation: NavigationItem[] = [
   { label: 'Orders', icon: OrderIcon, path: '/orders' },
   { label: 'Transactions', icon: WalletIcon, path: '/transactions' },
   { label: 'Enrollments', icon: EnrollmentIcon, path: '/enrollments' },
+  { label: 'Audit log', icon: AuditIcon, path: '/audit-log' },
   { label: 'Other', icon: GearIcon, submenu: ['All Payment Transactions'] },
   {
     label: 'Site',

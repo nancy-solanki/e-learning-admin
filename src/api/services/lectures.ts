@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { api } from '../axios';
 import { ENDPOINTS } from '../endpoints';
+import { withIdempotencyRetry } from '../idempotency';
 
 export type LectureStatus = 'published' | 'in-review' | 'draft' | 'rejected';
 export type LectureType = 'video' | 'document';
@@ -67,13 +68,20 @@ export async function startLectureVideoUpload(
   file: File,
   kind: 'video' | 'resource' = 'video',
 ) {
-  const { data } = await api.post<MultipartUploadSession>(multipartEndpoint, {
+  const payload = {
     filename: file.name,
     content_type: file.type || 'application/octet-stream',
     size: file.size,
     kind,
-  });
-  return data;
+  };
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.post<MultipartUploadSession>(multipartEndpoint, payload, {
+          headers: { 'Idempotency-Key': key },
+        })
+      ).data,
+  );
 }
 
 export async function getLectureVideoPartUrl(
@@ -185,36 +193,49 @@ export async function submitInstructorLecture(
 export async function createInstructorLecture(
   payload: InstructorLecturePayload,
 ): Promise<AdminLecture> {
-  return (
-    await api.post<AdminLecture>(
-      ENDPOINTS.LECTURE.ADMIN_LIST,
-      lectureRequestBody(payload),
-    )
-  ).data;
+  const body = lectureRequestBody(payload);
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.post<AdminLecture>(ENDPOINTS.LECTURE.ADMIN_LIST, body, {
+          headers: { 'Idempotency-Key': key },
+        })
+      ).data,
+  );
 }
 
 export async function updateInstructorLecture(
   id: string,
   payload: InstructorLecturePayload,
 ): Promise<AdminLecture> {
-  return (
-    await api.put<AdminLecture>(
-      ENDPOINTS.LECTURE.ADMIN_DETAIL(id),
-      lectureRequestBody(payload),
-    )
-  ).data;
+  const body = lectureRequestBody(payload);
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.put<AdminLecture>(ENDPOINTS.LECTURE.ADMIN_DETAIL(id), body, {
+          headers: { 'Idempotency-Key': key },
+        })
+      ).data,
+  );
 }
 
 export async function patchInstructorLecture(
   id: string,
   payload: InstructorLectureChanges,
 ): Promise<AdminLecture> {
-  return (
-    await api.patch<AdminLecture>(
-      ENDPOINTS.LECTURE.ADMIN_DETAIL(id),
-      lectureRequestBody(payload),
-    )
-  ).data;
+  const body = lectureRequestBody(payload);
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.patch<AdminLecture>(
+          ENDPOINTS.LECTURE.ADMIN_DETAIL(id),
+          body,
+          {
+            headers: { 'Idempotency-Key': key },
+          },
+        )
+      ).data,
+  );
 }
 
 export async function deleteInstructorLecture(
@@ -234,9 +255,18 @@ export async function patchAdminLecture(
   if (status === 'rejected' && rejectReason?.trim()) {
     body.reject_reason = rejectReason.trim();
   }
-  return (
-    await api.patch<AdminLecture>(ENDPOINTS.LECTURE.ADMIN_DETAIL(id), body)
-  ).data;
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.patch<AdminLecture>(
+          ENDPOINTS.LECTURE.ADMIN_DETAIL(id),
+          body,
+          {
+            headers: { 'Idempotency-Key': key },
+          },
+        )
+      ).data,
+  );
 }
 
 function lectureRequestBody(

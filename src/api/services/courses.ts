@@ -1,6 +1,7 @@
 import { api } from '../axios';
 import { API_ROOT } from '../config';
 import { ENDPOINTS } from '../endpoints';
+import { withIdempotencyRetry } from '../idempotency';
 
 export type CourseOption = { id: string; title: string };
 type CoursePage =
@@ -142,8 +143,14 @@ export async function patchAdminCourse(
   if (status === 'rejected' && rejectReason?.trim()) {
     body.reject_reason = rejectReason.trim();
   }
-  return (await api.patch<AdminCourse>(ENDPOINTS.COURSE.ADMIN_DETAIL(id), body))
-    .data;
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.patch<AdminCourse>(ENDPOINTS.COURSE.ADMIN_DETAIL(id), body, {
+          headers: { 'Idempotency-Key': key },
+        })
+      ).data,
+  );
 }
 
 export interface CreateCoursePayload {
@@ -166,24 +173,34 @@ export interface CreateCoursePayload {
 export async function createInstructorCourse(
   body: CreateCoursePayload,
 ): Promise<AdminCourse> {
-  return (
-    await api.post<AdminCourse>(
-      ENDPOINTS.COURSE.ADMIN_LIST,
-      courseFormData(body),
-    )
-  ).data;
+  const payload = courseFormData(body);
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.post<AdminCourse>(ENDPOINTS.COURSE.ADMIN_LIST, payload, {
+          headers: { 'Idempotency-Key': key },
+        })
+      ).data,
+  );
 }
 
 export async function patchInstructorCourse(
   id: string,
   body: Partial<CreateCoursePayload>,
 ): Promise<AdminCourse> {
-  return (
-    await api.patch<AdminCourse>(
-      ENDPOINTS.COURSE.ADMIN_DETAIL(id),
-      body.thumbnail ? courseFormData(body) : body,
-    )
-  ).data;
+  const payload = body.thumbnail ? courseFormData(body) : body;
+  return withIdempotencyRetry(
+    async (key) =>
+      (
+        await api.patch<AdminCourse>(
+          ENDPOINTS.COURSE.ADMIN_DETAIL(id),
+          payload,
+          {
+            headers: { 'Idempotency-Key': key },
+          },
+        )
+      ).data,
+  );
 }
 
 function courseFormData(body: Partial<CreateCoursePayload>): FormData {

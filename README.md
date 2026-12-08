@@ -1,9 +1,9 @@
-# Learnify — Multi-Tenant E-learning SaaS Demo
+# Learnify — E-learning Admin
 
-Learnify is a React and TypeScript single-page application demonstrating the
-admin and instructor experience for a multi-tenant e-learning SaaS. It manages
-learning content and platform operations through a REST API for identity,
-content, payments, and reporting.
+Learnify is a React and TypeScript single-page application for the admin and
+instructor side of an e-learning platform. It manages learning content and
+platform operations through a REST API for identity, content, payments, and
+reporting.
 
 ## Documentation
 
